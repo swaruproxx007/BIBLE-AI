@@ -1,0 +1,6 @@
+{
+  "name": "BIBLE AI",
+  "description": "Read, listen, watch, learn, pray, and grow with verified public-domain Scripture, translation comparison, AI Bible Teacher, devotionals, prayer journal, quizzes, worship, sermons, community, and admin tools.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

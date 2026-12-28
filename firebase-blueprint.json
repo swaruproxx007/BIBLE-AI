@@ -1,0 +1,276 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and Bible AI preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "preferredLanguage": { "type": "string", "enum": ["en", "te", "hi"] },
+        "preferredTranslation": { "type": "string" },
+        "readerFontSize": { "type": "integer" },
+        "darkReaderMode": { "type": "boolean" },
+        "remindersEnabled": { "type": "boolean" },
+        "streakCount": { "type": "integer" },
+        "totalChaptersRead": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "preferredLanguage", "preferredTranslation", "createdAt", "updatedAt"]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "Private user Scripture bookmark.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "bookId": { "type": "string" },
+        "bookName": { "type": "string" },
+        "chapter": { "type": "integer" },
+        "verse": { "type": "integer" },
+        "translationCode": { "type": "string" },
+        "versePreview": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "bookId", "bookName", "chapter", "verse", "translationCode", "versePreview", "createdAt"]
+    },
+    "Highlight": {
+      "title": "Highlight",
+      "description": "Private user Scripture highlight.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "bookId": { "type": "string" },
+        "chapter": { "type": "integer" },
+        "verse": { "type": "integer" },
+        "colorHex": { "type": "string", "enum": ["gold", "emerald", "sapphire", "amber", "rose"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "bookId", "chapter", "verse", "colorHex", "createdAt", "updatedAt"]
+    },
+    "Note": {
+      "title": "Note",
+      "description": "Private personal study note attached to a verse.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "bookId": { "type": "string" },
+        "bookName": { "type": "string" },
+        "chapter": { "type": "integer" },
+        "verse": { "type": "integer" },
+        "content": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "bookId", "bookName", "chapter", "verse", "content", "createdAt", "updatedAt"]
+    },
+    "ReadingHistory": {
+      "title": "ReadingHistory",
+      "description": "User chapter reading history entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "bookId": { "type": "string" },
+        "bookName": { "type": "string" },
+        "chapter": { "type": "integer" },
+        "translationCode": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "bookId", "bookName", "chapter", "translationCode", "updatedAt"]
+    },
+    "PlanProgress": {
+      "title": "PlanProgress",
+      "description": "User progress in a Bible reading plan.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "planId": { "type": "string" },
+        "completedDays": { "type": "integer" },
+        "totalDays": { "type": "integer" },
+        "status": { "type": "string", "enum": ["active", "completed"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "planId", "completedDays", "totalDays", "status", "updatedAt"]
+    },
+    "PrayerEntry": {
+      "title": "PrayerEntry",
+      "description": "Private personal prayer journal request.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "details": { "type": "string" },
+        "category": { "type": "string", "enum": ["Praise", "Guidance", "Healing", "Family", "Intercession", "Personal"] },
+        "status": { "type": "string", "enum": ["active", "answered"] },
+        "sharedToCommunity": { "type": "boolean" },
+        "privateNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "details", "category", "status", "sharedToCommunity", "createdAt", "updatedAt"]
+    },
+    "SavedDevotional": {
+      "title": "SavedDevotional",
+      "description": "Favourite devotional saved by user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "devotionalId": { "type": "string" },
+        "title": { "type": "string" },
+        "verseRef": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "devotionalId", "title", "verseRef", "createdAt"]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Quiz completion score and source metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "quizId": { "type": "string" },
+        "quizTitle": { "type": "string" },
+        "sourceType": { "type": "string", "enum": ["verified", "ai_generated"] },
+        "score": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "quizId", "quizTitle", "sourceType", "score", "totalQuestions", "createdAt"]
+    },
+    "MediaHistory": {
+      "title": "MediaHistory",
+      "description": "Audio, video, worship, or sermon history and favorites.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "mediaId": { "type": "string" },
+        "mediaType": { "type": "string", "enum": ["audio", "video", "worship", "sermon"] },
+        "title": { "type": "string" },
+        "favorite": { "type": "boolean" },
+        "progressPercent": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "mediaId", "mediaType", "title", "favorite", "progressPercent", "updatedAt"]
+    },
+    "AiUsageLog": {
+      "title": "AiUsageLog",
+      "description": "Per-user AI Bible Teacher usage log for free-tier rate tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dayKey": { "type": "string" },
+        "provider": { "type": "string", "enum": ["gemini_firebase_ai", "openai_adapter"] },
+        "language": { "type": "string", "enum": ["en", "te", "hi"] },
+        "promptChars": { "type": "integer" },
+        "requestType": { "type": "string", "enum": ["study", "quiz", "summary", "explain"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dayKey", "provider", "language", "promptChars", "requestType", "createdAt"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Shared Christian reflection or prayer request post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "postType": { "type": "string", "enum": ["prayer", "reflection", "testimony"] },
+        "body": { "type": "string" },
+        "verseRef": { "type": "string" },
+        "likesCount": { "type": "integer" },
+        "commentsCount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["active", "hidden"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "authorName", "postType", "body", "likesCount", "commentsCount", "status", "createdAt", "updatedAt"]
+    },
+    "CommunityComment": {
+      "title": "CommunityComment",
+      "description": "Comment under a community post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "body": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "authorName", "body", "createdAt"]
+    },
+    "CommunityReport": {
+      "title": "CommunityReport",
+      "description": "Abuse or content moderation report.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string" },
+        "targetPostId": { "type": "string" },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "reviewed", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "targetPostId", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized administrator registry document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "moderator"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "createdAt"]
+    },
+    "TranslationOverride": {
+      "title": "TranslationOverride",
+      "description": "Admin-managed Bible translation license registry entry.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "languageCode": { "type": "string" },
+        "publisher": { "type": "string" },
+        "copyrightOwner": { "type": "string" },
+        "licenseStatus": { "type": "string", "enum": ["public_domain", "licensed", "pending_permission"] },
+        "availabilityStatus": { "type": "string", "enum": ["available_sample", "imported_full", "awaiting_import"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "name", "languageCode", "publisher", "copyrightOwner", "licenseStatus", "availabilityStatus", "updatedAt"]
+    },
+    "AppSetting": {
+      "title": "AppSetting",
+      "description": "Admin-managed global app settings.",
+      "type": "object",
+      "properties": {
+        "dailyAiLimit": { "type": "integer" },
+        "defaultAiProvider": { "type": "string", "enum": ["gemini_firebase_ai", "openai_adapter"] },
+        "communityEnabled": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dailyAiLimit", "defaultAiProvider", "communityEnabled", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "UserProfile" }, "description": "User profiles" },
+    "/users/{userId}/bookmarks/{bookmarkId}": { "schema": { "$ref": "Bookmark" }, "description": "User bookmarks" },
+    "/users/{userId}/highlights/{highlightId}": { "schema": { "$ref": "Highlight" }, "description": "User highlights" },
+    "/users/{userId}/notes/{noteId}": { "schema": { "$ref": "Note" }, "description": "Private personal study notes" },
+    "/users/{userId}/reading_history/{historyId}": { "schema": { "$ref": "ReadingHistory" }, "description": "Chapter reading history" },
+    "/users/{userId}/plan_progress/{planId}": { "schema": { "$ref": "PlanProgress" }, "description": "Reading plan progress" },
+    "/users/{userId}/prayers/{prayerId}": { "schema": { "$ref": "PrayerEntry" }, "description": "Private personal prayer journal" },
+    "/users/{userId}/saved_devotionals/{devotionalId}": { "schema": { "$ref": "SavedDevotional" }, "description": "Saved devotionals" },
+    "/users/{userId}/quiz_attempts/{attemptId}": { "schema": { "$ref": "QuizAttempt" }, "description": "Quiz scores and progress" },
+    "/users/{userId}/media_history/{mediaId}": { "schema": { "$ref": "MediaHistory" }, "description": "Audio/video/worship/sermon history" },
+    "/users/{userId}/ai_usage/{usageId}": { "schema": { "$ref": "AiUsageLog" }, "description": "Per-user AI usage log" },
+    "/community_posts/{postId}": { "schema": { "$ref": "CommunityPost" }, "description": "Shared Christian community posts" },
+    "/community_posts/{postId}/comments/{commentId}": { "schema": { "$ref": "CommunityComment" }, "description": "Comments on community posts" },
+    "/community_reports/{reportId}": { "schema": { "$ref": "CommunityReport" }, "description": "Abuse reports for moderation" },
+    "/admins/{adminId}": { "schema": { "$ref": "AdminRecord" }, "description": "Admin role records" },
+    "/translations/{translationId}": { "schema": { "$ref": "TranslationOverride" }, "description": "Translation license registry" },
+    "/app_settings/{settingId}": { "schema": { "$ref": "AppSetting" }, "description": "Global application settings" }
+  }
+}

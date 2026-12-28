@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">BIBLE AI</string>
+    <string name="tagline">Read • Listen • Watch • Learn • Pray • Grow</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_bible">Bible</string>
+    <string name="nav_teacher">Teacher</string>
+    <string name="nav_pray">Pray</string>
+    <string name="nav_more">More</string>
+    <string name="app_version">00.1.4</string>
+    <string name="next_version">00.1.5</string>
+    <string name="next_version_date">29th December 2026</string>
+    <string name="app_creator">Made by Armor Of The Lord Ministries</string>
+</resources>

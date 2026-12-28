@@ -1,0 +1,473 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        'email' in request.auth.token &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email == 'karanam.paulaugustine2008@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isSupportedLanguage(code) {
+      return code in ['en', 'te', 'hi', 'ta', 'kn', 'ml', 'bn', 'mr', 'gu', 'pa', 'or', 'es', 'pt', 'fr', 'de', 'ko', 'zh', 'sw', 'ar', 'ru'];
+    }
+
+    function validTs(value) {
+      return value is timestamp && value <= request.time;
+    }
+
+    // --- VALIDATION HELPERS ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             isSupportedLanguage(data.preferredLanguage) &&
+             data.preferredTranslation is string && data.preferredTranslation.size() >= 2 && data.preferredTranslation.size() <= 20 &&
+             (!('readerFontSize' in data) || (data.readerFontSize is int && data.readerFontSize >= 14 && data.readerFontSize <= 30)) &&
+             (!('darkReaderMode' in data) || data.darkReaderMode is bool) &&
+             (!('remindersEnabled' in data) || data.remindersEnabled is bool) &&
+             (!('streakCount' in data) || (data.streakCount is int && data.streakCount >= 0 && data.streakCount <= 10000)) &&
+             (!('totalChaptersRead' in data) || (data.totalChaptersRead is int && data.totalChaptersRead >= 0 && data.totalChaptersRead <= 50000));
+    }
+
+    function isValidBookmark(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.bookId is string && data.bookId.size() >= 1 && data.bookId.size() <= 40 &&
+             data.bookName is string && data.bookName.size() >= 1 && data.bookName.size() <= 60 &&
+             data.chapter is int && data.chapter >= 1 && data.chapter <= 150 &&
+             data.verse is int && data.verse >= 1 && data.verse <= 176 &&
+             data.translationCode is string && data.translationCode.size() >= 2 && data.translationCode.size() <= 20 &&
+             data.versePreview is string && data.versePreview.size() <= 600;
+    }
+
+    function isValidHighlight(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.bookId is string && data.bookId.size() >= 1 && data.bookId.size() <= 40 &&
+             data.chapter is int && data.chapter >= 1 && data.chapter <= 150 &&
+             data.verse is int && data.verse >= 1 && data.verse <= 176 &&
+             data.colorHex in ['gold', 'emerald', 'sapphire', 'amber', 'rose'];
+    }
+
+    function isValidNote(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.bookId is string && data.bookId.size() >= 1 && data.bookId.size() <= 40 &&
+             data.bookName is string && data.bookName.size() >= 1 && data.bookName.size() <= 60 &&
+             data.chapter is int && data.chapter >= 1 && data.chapter <= 150 &&
+             data.verse is int && data.verse >= 1 && data.verse <= 176 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 2000;
+    }
+
+    function isValidReadingHistory(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.bookId is string && data.bookId.size() >= 1 && data.bookId.size() <= 40 &&
+             data.bookName is string && data.bookName.size() >= 1 && data.bookName.size() <= 60 &&
+             data.chapter is int && data.chapter >= 1 && data.chapter <= 150 &&
+             data.translationCode is string && data.translationCode.size() >= 2 && data.translationCode.size() <= 20;
+    }
+
+    function isValidPlanProgress(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.planId is string && data.planId.size() >= 1 && data.planId.size() <= 60 &&
+             data.completedDays is int && data.completedDays >= 0 && data.completedDays <= 366 &&
+             data.totalDays is int && data.totalDays >= 1 && data.totalDays <= 366 &&
+             data.completedDays <= data.totalDays &&
+             data.status in ['active', 'completed'];
+    }
+
+    function isValidCustomPlan(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.theme is string && data.theme.size() >= 1 && data.theme.size() <= 80 &&
+             isSupportedLanguage(data.languageCode) &&
+             data.totalDays is int && data.totalDays >= 1 && data.totalDays <= 366 &&
+             data.completedDays is int && data.completedDays >= 0 && data.completedDays <= data.totalDays &&
+             data.dailyItems is list && data.dailyItems.size() >= 1 && data.dailyItems.size() <= 366 &&
+             data.status in ['active', 'completed'];
+    }
+
+    function isValidPrayerEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.details is string && data.details.size() <= 2000 &&
+             data.category in ['Praise', 'Guidance', 'Healing', 'Family', 'Intercession', 'Personal'] &&
+             data.status in ['active', 'answered'] &&
+             data.sharedToCommunity is bool &&
+             (!('privateNote' in data) || (data.privateNote is string && data.privateNote.size() <= 1000));
+    }
+
+    function isValidSavedDevotional(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.devotionalId is string && data.devotionalId.size() >= 1 && data.devotionalId.size() <= 60 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.verseRef is string && data.verseRef.size() >= 1 && data.verseRef.size() <= 80;
+    }
+
+    function isValidQuizAttempt(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.quizId is string && data.quizId.size() >= 1 && data.quizId.size() <= 80 &&
+             data.quizTitle is string && data.quizTitle.size() >= 1 && data.quizTitle.size() <= 160 &&
+             data.sourceType in ['verified', 'ai_generated'] &&
+             data.score is int && data.score >= 0 && data.score <= 10000 &&
+             data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 10000 &&
+             data.score <= data.totalQuestions;
+    }
+
+    function isValidMediaHistory(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.mediaId is string && data.mediaId.size() >= 1 && data.mediaId.size() <= 80 &&
+             data.mediaType in ['audio', 'video', 'worship', 'sermon'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.favorite is bool &&
+             data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100;
+    }
+
+    function isValidAiUsageLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.dayKey is string && data.dayKey.size() == 10 &&
+             data.provider in ['gemini_firebase_ai', 'openai_adapter'] &&
+             isSupportedLanguage(data.language) &&
+             data.promptChars is int && data.promptChars >= 1 && data.promptChars <= 8000 &&
+             data.requestType in ['study', 'quiz', 'summary', 'explain', 'storyboard', 'translate', 'plan', 'devotional'];
+    }
+
+    function isValidCommunityPost(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.postType in ['prayer', 'reflection', 'testimony'] &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 1500 &&
+             (!('verseRef' in data) || (data.verseRef is string && data.verseRef.size() <= 80)) &&
+             data.likesCount is int && data.likesCount >= 0 && data.likesCount <= 1000000 &&
+             data.commentsCount is int && data.commentsCount >= 0 && data.commentsCount <= 100000 &&
+             data.status in ['active', 'hidden'];
+    }
+
+    function isValidCommunityComment(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 600;
+    }
+
+    function isValidCommunityReport(data) {
+      return data.reporterId is string && data.reporterId.size() >= 1 && data.reporterId.size() <= 128 &&
+             data.targetPostId is string && data.targetPostId.size() >= 1 && data.targetPostId.size() <= 128 &&
+             data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 500 &&
+             data.status in ['pending', 'reviewed', 'dismissed'];
+    }
+
+    function isValidTranslationOverride(data) {
+      return data.code is string && data.code.size() >= 2 && data.code.size() <= 20 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+             data.languageCode is string && data.languageCode.size() >= 2 && data.languageCode.size() <= 10 &&
+             data.publisher is string && data.publisher.size() >= 1 && data.publisher.size() <= 120 &&
+             data.copyrightOwner is string && data.copyrightOwner.size() >= 1 && data.copyrightOwner.size() <= 120 &&
+             data.licenseStatus in ['public_domain', 'licensed', 'pending_permission'] &&
+             data.availabilityStatus in ['available_sample', 'imported_full', 'awaiting_import'];
+    }
+
+    function isValidAppSetting(data) {
+      return data.dailyAiLimit is int && data.dailyAiLimit >= 1 && data.dailyAiLimit <= 200 &&
+             data.defaultAiProvider in ['gemini_firebase_ai', 'openai_adapter'] &&
+             data.communityEnabled is bool &&
+             (!('maintenanceMessage' in data) || (data.maintenanceMessage is string && data.maintenanceMessage.size() <= 300));
+    }
+
+    // --- USER PROFILE & PRIVATE SUBCOLLECTIONS ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) && isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'preferredLanguage', 'preferredTranslation', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'preferredLanguage', 'preferredTranslation', 'readerFontSize', 'darkReaderMode', 'remindersEnabled', 'streakCount', 'totalChaptersRead', 'createdAt', 'updatedAt']) &&
+                       validTs(incoming().createdAt) && validTs(incoming().updatedAt) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isValidId(userId) && isValidUserProfile(incoming()) && (isAdmin() || (
+                       isOwner(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       validTs(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLanguage', 'preferredTranslation', 'readerFontSize', 'darkReaderMode', 'remindersEnabled', 'streakCount', 'totalChaptersRead', 'updatedAt'])));
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      match /bookmarks/{bookmarkId} {
+        allow get: if isValidId(bookmarkId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(bookmarkId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'bookId', 'bookName', 'chapter', 'verse', 'translationCode', 'versePreview', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'bookId', 'bookName', 'chapter', 'verse', 'translationCode', 'versePreview', 'createdAt']) &&
+                         validTs(incoming().createdAt) &&
+                         isValidBookmark(incoming());
+        allow delete: if isValidId(bookmarkId) && isOwner(userId);
+      }
+
+      match /highlights/{highlightId} {
+        allow get: if isValidId(highlightId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(highlightId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'bookId', 'chapter', 'verse', 'colorHex', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'bookId', 'chapter', 'verse', 'colorHex', 'createdAt', 'updatedAt']) &&
+                         validTs(incoming().createdAt) && validTs(incoming().updatedAt) &&
+                         isValidHighlight(incoming());
+        allow update: if isValidId(highlightId) && isOwner(userId) &&
+                         isValidHighlight(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         validTs(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['colorHex', 'updatedAt']);
+        allow delete: if isValidId(highlightId) && isOwner(userId);
+      }
+
+      match /notes/{noteId} {
+        allow get: if isValidId(noteId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(noteId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'bookId', 'bookName', 'chapter', 'verse', 'content', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'bookId', 'bookName', 'chapter', 'verse', 'content', 'createdAt', 'updatedAt']) &&
+                         validTs(incoming().createdAt) && validTs(incoming().updatedAt) &&
+                         isValidNote(incoming());
+        allow update: if isValidId(noteId) && isOwner(userId) &&
+                         isValidNote(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         validTs(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['content', 'updatedAt']);
+        allow delete: if isValidId(noteId) && isOwner(userId);
+      }
+
+      match /reading_history/{historyId} {
+        allow get: if isValidId(historyId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create, update: if isValidId(historyId) && isOwner(userId) &&
+                                 incoming().userId == request.auth.uid &&
+                                 incoming().keys().hasAll(['userId', 'bookId', 'bookName', 'chapter', 'translationCode', 'updatedAt']) &&
+                                 incoming().keys().hasOnly(['userId', 'bookId', 'bookName', 'chapter', 'translationCode', 'updatedAt']) &&
+                                 validTs(incoming().updatedAt) &&
+                                 isValidReadingHistory(incoming());
+        allow delete: if isValidId(historyId) && isOwner(userId);
+      }
+
+      match /plan_progress/{planId} {
+        allow get: if isValidId(planId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create, update: if isValidId(planId) && isOwner(userId) &&
+                                 incoming().userId == request.auth.uid &&
+                                 incoming().keys().hasAll(['userId', 'planId', 'completedDays', 'totalDays', 'status', 'updatedAt']) &&
+                                 incoming().keys().hasOnly(['userId', 'planId', 'completedDays', 'totalDays', 'status', 'updatedAt']) &&
+                                 validTs(incoming().updatedAt) &&
+                                 isValidPlanProgress(incoming());
+        allow delete: if isValidId(planId) && isOwner(userId);
+      }
+
+      match /custom_plans/{planId} {
+        allow get: if isValidId(planId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(planId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'title', 'theme', 'languageCode', 'totalDays', 'completedDays', 'dailyItems', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'theme', 'languageCode', 'totalDays', 'completedDays', 'dailyItems', 'status', 'createdAt', 'updatedAt']) &&
+                         validTs(incoming().createdAt) && validTs(incoming().updatedAt) &&
+                         isValidCustomPlan(incoming());
+        allow update: if isValidId(planId) && isOwner(userId) &&
+                         isValidCustomPlan(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         validTs(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['completedDays', 'status', 'updatedAt']);
+        allow delete: if isValidId(planId) && isOwner(userId);
+      }
+
+      match /prayers/{prayerId} {
+        allow get: if isValidId(prayerId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(prayerId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'title', 'details', 'category', 'status', 'sharedToCommunity', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'details', 'category', 'status', 'sharedToCommunity', 'privateNote', 'createdAt', 'updatedAt']) &&
+                         validTs(incoming().createdAt) && validTs(incoming().updatedAt) &&
+                         isValidPrayerEntry(incoming());
+        allow update: if isValidId(prayerId) && isOwner(userId) &&
+                         isValidPrayerEntry(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         validTs(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'details', 'category', 'status', 'sharedToCommunity', 'privateNote', 'updatedAt']);
+        allow delete: if isValidId(prayerId) && isOwner(userId);
+      }
+
+      match /saved_devotionals/{devotionalId} {
+        allow get: if isValidId(devotionalId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(devotionalId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'devotionalId', 'title', 'verseRef', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'devotionalId', 'title', 'verseRef', 'createdAt']) &&
+                         validTs(incoming().createdAt) &&
+                         isValidSavedDevotional(incoming());
+        allow delete: if isValidId(devotionalId) && isOwner(userId);
+      }
+
+      match /quiz_attempts/{attemptId} {
+        allow get: if isValidId(attemptId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(attemptId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'quizId', 'quizTitle', 'sourceType', 'score', 'totalQuestions', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'quizId', 'quizTitle', 'sourceType', 'score', 'totalQuestions', 'createdAt']) &&
+                         validTs(incoming().createdAt) &&
+                         isValidQuizAttempt(incoming());
+        allow delete: if isValidId(attemptId) && isOwner(userId);
+      }
+
+      match /media_history/{mediaId} {
+        allow get: if isValidId(mediaId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create, update: if isValidId(mediaId) && isOwner(userId) &&
+                                 incoming().userId == request.auth.uid &&
+                                 incoming().keys().hasAll(['userId', 'mediaId', 'mediaType', 'title', 'favorite', 'progressPercent', 'updatedAt']) &&
+                                 incoming().keys().hasOnly(['userId', 'mediaId', 'mediaType', 'title', 'favorite', 'progressPercent', 'updatedAt']) &&
+                                 validTs(incoming().updatedAt) &&
+                                 isValidMediaHistory(incoming());
+        allow delete: if isValidId(mediaId) && isOwner(userId);
+      }
+
+      match /ai_usage/{usageId} {
+        allow get: if isValidId(usageId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(usageId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'dayKey', 'provider', 'language', 'promptChars', 'requestType', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'dayKey', 'provider', 'language', 'promptChars', 'requestType', 'createdAt']) &&
+                         validTs(incoming().createdAt) &&
+                         isValidAiUsageLog(incoming());
+      }
+    }
+
+    // --- COMMUNITY ---
+    match /community_posts/{postId} {
+      allow get: if isValidId(postId) && isSignedIn() && (existing().status == 'active' || existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.status == 'active' || resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(postId) && isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().likesCount == 0 &&
+                       incoming().commentsCount == 0 &&
+                       incoming().status == 'active' &&
+                       incoming().keys().hasAll(['userId', 'authorName', 'postType', 'body', 'likesCount', 'commentsCount', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'authorName', 'postType', 'body', 'verseRef', 'likesCount', 'commentsCount', 'status', 'createdAt', 'updatedAt']) &&
+                       validTs(incoming().createdAt) && validTs(incoming().updatedAt) &&
+                       isValidCommunityPost(incoming());
+
+      allow update: if isValidId(postId) && isSignedIn() && isValidCommunityPost(incoming()) && (
+                       isAdmin() ||
+                       (incoming().userId == existing().userId &&
+                        incoming().createdAt == existing().createdAt &&
+                        validTs(incoming().updatedAt) &&
+                        existing().userId == request.auth.uid &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['body', 'verseRef', 'updatedAt'])) ||
+                       (incoming().userId == existing().userId &&
+                        incoming().createdAt == existing().createdAt &&
+                        validTs(incoming().updatedAt) &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+                        (incoming().likesCount == existing().likesCount + 1 || incoming().likesCount == existing().likesCount - 1)) ||
+                       (incoming().userId == existing().userId &&
+                        incoming().createdAt == existing().createdAt &&
+                        validTs(incoming().updatedAt) &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'updatedAt']) &&
+                        incoming().commentsCount == existing().commentsCount + 1));
+
+      allow delete: if isValidId(postId) && (isOwner(existing().userId) || isAdmin());
+
+      match /comments/{commentId} {
+        allow get: if isValidId(commentId) && isSignedIn();
+        allow list: if isSignedIn();
+        allow create: if isValidId(commentId) && isSignedIn() &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'authorName', 'body', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'authorName', 'body', 'createdAt']) &&
+                         validTs(incoming().createdAt) &&
+                         isValidCommunityComment(incoming());
+        allow delete: if isValidId(commentId) && (isOwner(existing().userId) || isAdmin());
+      }
+    }
+
+    match /community_reports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (existing().reporterId == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(reportId) && isSignedIn() &&
+                       incoming().reporterId == request.auth.uid &&
+                       incoming().status == 'pending' &&
+                       incoming().keys().hasAll(['reporterId', 'targetPostId', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['reporterId', 'targetPostId', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+                       validTs(incoming().createdAt) && validTs(incoming().updatedAt) &&
+                       isValidCommunityReport(incoming());
+      allow update: if isValidId(reportId) && isAdmin() &&
+                       isValidCommunityReport(incoming()) &&
+                       incoming().reporterId == existing().reporterId &&
+                       incoming().createdAt == existing().createdAt &&
+                       validTs(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // --- ADMIN & GLOBAL CONFIGURATION ---
+    match /admins/{adminId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if isValidId(adminId) && isAdmin();
+    }
+
+    match /translations/{translationId} {
+      allow get: if isValidId(translationId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update: if isValidId(translationId) && isAdmin() &&
+                               incoming().keys().hasAll(['code', 'name', 'languageCode', 'publisher', 'copyrightOwner', 'licenseStatus', 'availabilityStatus', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['code', 'name', 'languageCode', 'publisher', 'copyrightOwner', 'licenseStatus', 'availabilityStatus', 'updatedAt']) &&
+                               validTs(incoming().updatedAt) &&
+                               isValidTranslationOverride(incoming());
+      allow delete: if isValidId(translationId) && isAdmin();
+    }
+
+    match /app_settings/{settingId} {
+      allow get: if isValidId(settingId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update: if isValidId(settingId) && isAdmin() &&
+                               incoming().keys().hasAll(['dailyAiLimit', 'defaultAiProvider', 'communityEnabled', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['dailyAiLimit', 'defaultAiProvider', 'communityEnabled', 'maintenanceMessage', 'updatedAt']) &&
+                               validTs(incoming().updatedAt) &&
+                               isValidAppSetting(incoming());
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+  }
+}
